@@ -1,45 +1,151 @@
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Scanner;
+import java.util.*;
 
 public class CLICalculator {
 
-    // ===== History =====
     static List<String> history = new ArrayList<>();
 
-    // ===== Basic Operations =====
-    static double add(double a, double b) { return a + b; }
-    static double subtract(double a, double b) { return a - b; }
-    static double multiply(double a, double b) { return a * b; }
-
-    static double divide(double a, double b) {
-        if (b == 0) throw new ArithmeticException("Division by zero");
-        return a / b;
+    // ================= PRECEDENCE =================
+    static int precedence(String op) {
+        return switch (op) {
+            case "+", "-" -> 1;
+            case "*", "/" -> 2;
+            default -> 0;
+        };
     }
 
-    // ===== Scientific Operations =====
-    static double power(double a, double b) { return Math.pow(a, b); }
-    static double sqrt(double a) { return Math.sqrt(a); }
-
-    static double sin(double a) { return Math.sin(Math.toRadians(a)); }
-    static double cos(double a) { return Math.cos(Math.toRadians(a)); }
-    static double tan(double a) { return Math.tan(Math.toRadians(a)); }
-
-    static double log(double a) {
-        if (a <= 0) throw new ArithmeticException("Log input must be positive");
-        return Math.log10(a);
+    // ================= APPLY OPERATOR =================
+    static double apply(double b, double a, String op) {
+        return switch (op) {
+            case "+" -> a + b;
+            case "-" -> a - b;
+            case "*" -> a * b;
+            case "/" -> {
+                if (b == 0) throw new ArithmeticException("Division by zero");
+                yield a / b;
+            }
+            default -> throw new IllegalArgumentException("Invalid operator");
+        };
     }
 
-    // ===== History Methods =====
+    // ================= TOKENIZER =================
+    static List<String> tokenize(String expr) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder num = new StringBuilder();
+
+        for (int i = 0; i < expr.length(); i++) {
+            char c = expr.charAt(i);
+
+            if (Character.isWhitespace(c)) continue;
+
+            if (Character.isDigit(c) || c == '.') {
+                num.append(c);
+            } else {
+                if (num.length() > 0) {
+                    tokens.add(num.toString());
+                    num.setLength(0);
+                }
+
+                if (Character.isLetter(c)) {
+                    StringBuilder func = new StringBuilder();
+                    while (i < expr.length() && Character.isLetter(expr.charAt(i))) {
+                        func.append(expr.charAt(i++));
+                    }
+                    i--;
+                    tokens.add(func.toString());
+                } else {
+                    tokens.add(String.valueOf(c));
+                }
+            }
+        }
+
+        if (num.length() > 0) tokens.add(num.toString());
+        return tokens;
+    }
+
+    // ================= EVALUATOR =================
+    static double evaluate(String expression) {
+        Stack<Double> values = new Stack<>();
+        Stack<String> ops = new Stack<>();
+
+        List<String> tokens = tokenize(expression);
+
+        for (int i = 0; i < tokens.size(); i++) {
+            String t = tokens.get(i);
+
+            if (t.matches("\\d+(\\.\\d+)?")) {
+                values.push(Double.parseDouble(t));
+            }
+
+            else if (t.equals("(")) {
+                ops.push(t);
+            }
+
+            else if (t.equals(")")) {
+                while (!ops.peek().equals("(")) {
+                    values.push(apply(values.pop(), values.pop(), ops.pop()));
+                }
+                ops.pop();
+
+                if (!ops.isEmpty() && isFunction(ops.peek())) {
+                    values.push(applyFunction(ops.pop(), values.pop()));
+                }
+            }
+
+            else if (isOperator(t)) {
+                while (!ops.isEmpty() && precedence(ops.peek()) >= precedence(t)) {
+                    values.push(apply(values.pop(), values.pop(), ops.pop()));
+                }
+                ops.push(t);
+            }
+
+            else if (isFunction(t)) {
+                ops.push(t);
+            }
+
+            else if (t.equals(",")) {
+                // skip comma (for pow)
+            }
+        }
+
+        while (!ops.isEmpty()) {
+            String op = ops.pop();
+            if (isFunction(op)) {
+                values.push(applyFunction(op, values.pop()));
+            } else {
+                values.push(apply(values.pop(), values.pop(), op));
+            }
+        }
+
+        return values.pop();
+    }
+
+    // ================= FUNCTIONS =================
+    static boolean isOperator(String s) {
+        return "+-*/".contains(s);
+    }
+
+    static boolean isFunction(String s) {
+        return List.of("sqrt", "sin", "cos", "tan", "log").contains(s);
+    }
+
+    static double applyFunction(String fn, double a) {
+        return switch (fn) {
+            case "sqrt" -> Math.sqrt(a);
+            case "sin" -> Math.sin(Math.toRadians(a));
+            case "cos" -> Math.cos(Math.toRadians(a));
+            case "tan" -> Math.tan(Math.toRadians(a));
+            case "log" -> Math.log10(a);
+            default -> throw new IllegalArgumentException("Unknown function");
+        };
+    }
+
+    // ================= HISTORY =================
     static void showHistory() {
         if (history.isEmpty()) {
-            System.out.println("History is empty.");
+            System.out.println("History empty.");
             return;
         }
-        System.out.println("---- Calculation History ----");
-        for (int i = 0; i < history.size(); i++) {
-            System.out.println((i + 1) + ". " + history.get(i));
-        }
+        history.forEach(System.out::println);
     }
 
     static void clearHistory() {
@@ -47,16 +153,15 @@ public class CLICalculator {
         System.out.println("History cleared.");
     }
 
+    // ================= MAIN =================
     public static void main(String[] args) {
         Scanner sc = new Scanner(System.in);
 
-        System.out.println("=== Java Scientific CLI Calculator ===");
-        System.out.println("Commands:");
-        System.out.println(" a + b");
-        System.out.println(" pow a b");
-        System.out.println(" sqrt a");
-        System.out.println(" sin a | cos a | tan a  (degrees)");
-        System.out.println(" log a");
+        System.out.println("=== Java CLI Calculator (BODMAS Enabled) ===");
+        System.out.println("Examples:");
+        System.out.println(" 2 + 3 * 4");
+        System.out.println(" (10 + 5) / 3");
+        System.out.println(" sqrt(16) + sin(30)");
         System.out.println(" history | clear | exit\n");
 
         while (true) {
@@ -68,63 +173,15 @@ public class CLICalculator {
             if (input.equalsIgnoreCase("clear")) { clearHistory(); continue; }
 
             try {
-                String[] parts = input.split(" ");
-                double result;
-                String record;
-
-                // ----- Binary operators (+ - * /) -----
-                if (parts.length == 3 && "+-*/".contains(parts[1])) {
-                    double a = Double.parseDouble(parts[0]);
-                    double b = Double.parseDouble(parts[2]);
-
-                    result = switch (parts[1]) {
-                        case "+" -> add(a, b);
-                        case "-" -> subtract(a, b);
-                        case "*" -> multiply(a, b);
-                        case "/" -> divide(a, b);
-                        default -> throw new IllegalArgumentException("Invalid operator");
-                    };
-
-                    record = a + " " + parts[1] + " " + b + " = " + result;
-                }
-
-                // ----- Power -----
-                else if (parts.length == 3 && parts[0].equalsIgnoreCase("pow")) {
-                    double a = Double.parseDouble(parts[1]);
-                    double b = Double.parseDouble(parts[2]);
-                    result = power(a, b);
-                    record = "pow " + a + " " + b + " = " + result;
-                }
-
-                // ----- Unary scientific functions -----
-                else if (parts.length == 2) {
-                    double a = Double.parseDouble(parts[1]);
-
-                    result = switch (parts[0].toLowerCase()) {
-                        case "sqrt" -> sqrt(a);
-                        case "sin" -> sin(a);
-                        case "cos" -> cos(a);
-                        case "tan" -> tan(a);
-                        case "log" -> log(a);
-                        default -> throw new IllegalArgumentException("Unknown command");
-                    };
-
-                    record = parts[0] + " " + a + " = " + result;
-                }
-
-                else {
-                    throw new IllegalArgumentException("Invalid input format");
-                }
-
+                double result = evaluate(input);
+                String record = input + " = " + result;
                 history.add(record);
                 System.out.println("Result = " + result);
-
             } catch (Exception e) {
                 System.out.println("Error: " + e.getMessage());
             }
         }
 
         sc.close();
-        System.out.println("Calculator closed.");
     }
 }
