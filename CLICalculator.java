@@ -1,6 +1,11 @@
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 
 public class CLICalculator {
+
+    // ===== History Storage =====
+    static List<String> history = new ArrayList<>();
 
     // ===== Arithmetic Functions =====
     static double add(double a, double b) {
@@ -33,13 +38,34 @@ public class CLICalculator {
         };
     }
 
+    // ===== Print History =====
+    static void printHistory() {
+        if (history.isEmpty()) {
+            System.out.println("History is empty.");
+            return;
+        }
+
+        System.out.println("---- Calculation History ----");
+        for (int i = 0; i < history.size(); i++) {
+            System.out.println((i + 1) + ". " + history.get(i));
+        }
+    }
+
+    // ===== Clear History =====
+    static void clearHistory() {
+        history.clear();
+        System.out.println("History cleared.");
+    }
+
     public static void main(String[] args) {
         Scanner sc = new Scanner(System.in);
 
         System.out.println("=== Advanced Java CLI Calculator ===");
-        System.out.println("Format: number operator number");
-        System.out.println("Example: 10 + 5");
-        System.out.println("Type 'exit' to quit\n");
+        System.out.println("Commands:");
+        System.out.println("  a + b      → Calculate");
+        System.out.println("  history    → Show history");
+        System.out.println("  clear      → Clear history");
+        System.out.println("  exit       → Quit\n");
 
         while (true) {
             System.out.print("> ");
@@ -48,6 +74,16 @@ public class CLICalculator {
             if (input.equalsIgnoreCase("exit")) {
                 System.out.println("Calculator closed.");
                 break;
+            }
+
+            if (input.equalsIgnoreCase("history")) {
+                printHistory();
+                continue;
+            }
+
+            if (input.equalsIgnoreCase("clear")) {
+                clearHistory();
+                continue;
             }
 
             try {
@@ -62,10 +98,14 @@ public class CLICalculator {
                 double num2 = Double.parseDouble(parts[2]);
 
                 double result = evaluate(num1, operator, num2);
+
+                String record = num1 + " " + operator + " " + num2 + " = " + result;
+                history.add(record);
+
                 System.out.println("Result = " + result);
 
             } catch (NumberFormatException e) {
-                System.out.println("Error: Please enter valid numbers");
+                System.out.println("Error: Invalid number format");
             } catch (ArithmeticException | IllegalArgumentException e) {
                 System.out.println("Error: " + e.getMessage());
             }
